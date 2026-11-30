@@ -1,0 +1,11 @@
+.git
+.agents
+.aws
+.codex
+.hand-check.html
+*.blend
+*.fbx
+references
+start.md
+node_modules
+dist
