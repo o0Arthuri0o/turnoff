@@ -1,0 +1,18 @@
+<!doctype html><html><body><pre id="out">waiting</pre><script type="module">
+import { HandTracker } from '/src/hand.ts'
+const tracker = new HandTracker()
+let frames = 0
+const canvas = document.createElement('canvas');canvas.width=320;canvas.height=240
+const ctx = canvas.getContext('2d')
+const timer = setInterval(() => {ctx.fillStyle = frames++ % 2 ? '#444' : '#555';ctx.fillRect(0,0,320,240)},40)
+const stream = canvas.captureStream(25)
+navigator.mediaDevices.getUserMedia = async () => stream
+try {
+ await tracker.start(()=>{},()=>{})
+ let tries = 0
+ while (!tracker.inferenceMs && tries++ < 65) await new Promise(resolve=>setTimeout(resolve,200))
+ const result = {ms:tracker.inferenceMs,worker:!!tracker.worker,state:tracker.state,frames}
+ tracker.stop()
+ document.querySelector('#out').textContent = JSON.stringify({...result,track:stream.getVideoTracks()[0].readyState})
+} catch(error) {document.querySelector('#out').textContent = String(error)} finally {clearInterval(timer)}
+</script></body></html>
