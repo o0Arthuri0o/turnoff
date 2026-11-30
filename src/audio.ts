@@ -1,4 +1,4 @@
-// All six cues are synthesized locally when the installation opens.
+// Sound cues are synthesized locally when the installation opens.
 export class MetroAudio {
   private context?: AudioContext;
   private output?: GainNode;
@@ -87,7 +87,19 @@ export class MetroAudio {
     this.tone(this.output, now + 0.012, 0.072, 164, 78, 0.27);
     this.tone(this.output, now + 0.095, 0.28, 3250, 560, 0.043);
     this.noiseBurst(this.output, now + 0.10, 0.17, 1850, 0.09);
-    this.cleanupTimer = window.setTimeout(() => this.dispose(), 520);
+    for (const source of this.loops) source.stop(now + .12);
+  }
+
+  keyClick(): void {
+    const context = this.context;
+    if (!context || context.state !== 'running' || this.hidden || !this.output) return;
+    const now = context.currentTime;
+    this.noiseBurst(this.output, now, .022, 2100 + Math.random() * 600, .17);
+    this.tone(this.output, now, .032, 250 + Math.random() * 50, 92, .08);
+  }
+
+  endTyping(): void {
+    this.cleanupTimer = window.setTimeout(() => this.dispose(), 90);
   }
 
   setVolume(value: number): void {
@@ -105,7 +117,7 @@ export class MetroAudio {
     if (!context || context.state === 'closed') return;
     if (hidden) {
       void context.suspend().catch(() => {});
-    } else if (!this.finished) {
+    } else {
       void context.resume().catch(() => {});
       this.scheduleRattle();
     }
@@ -116,7 +128,6 @@ export class MetroAudio {
     window.clearTimeout(this.rattleTimer);
     window.clearTimeout(this.cleanupTimer);
     for (const source of this.loops) {
-      source.stop();
       source.disconnect();
     }
     this.loops.length = 0;

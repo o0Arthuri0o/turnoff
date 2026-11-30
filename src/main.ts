@@ -8,30 +8,9 @@ import { Terminal } from './terminal'
 
 const element = <T extends HTMLElement>(id:string) => document.getElementById(id) as T
 const stage=element('stage'), entry=element('entry'), hint=element('hint'), pointer=element('pointer')
-const grabZone=element('grab-zone')
-const zoneLabel=grabZone.querySelector('span')!
-const zoneLabels={
-  aim:'Move hand into ring',
-  over:'Pinch thumb + index',
-  grabbed:'Grip locked · turn ↻',
-}
-function updateGrabZone(){
-  grabZone.hidden=!hand.cameraActive || (owner!==undefined && owner!=='hand')
-  if(grabZone.hidden)return
-  hint.hidden=true
-  const {x,y,radius}=view.grabZone()
-  grabZone.style.left=x+'px'
-  grabZone.style.top=y+'px'
-  grabZone.style.width=radius*2+'px'
-  const state=owner==='hand'?'grabbed':!pointer.hidden && pointer.dataset.state==='over'?'over':'aim'
-  if(grabZone.dataset.state!==state){
-    grabZone.dataset.state=state
-    zoneLabel.textContent=zoneLabels[state]
-  }
-}
 const enter=element<HTMLButtonElement>('enter'), status=element('status')
 const flow=new StateMachine(), lever=new LeverController(), audio=new MetroAudio(), hand=new HandTracker()
-const terminal=new Terminal()
+const terminal=new Terminal(() => audio.keyClick(), () => audio.endTyping())
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 const collapse=new Collapse(reduced)
 let view:View, owner:number|'hand'|'key'|undefined
@@ -84,11 +63,10 @@ function render(now:number){
     if(dt && angle!==last)audio.move((angle-last)/dt)
     const sway=reduced?0:Math.sin(now*.0017)+.16*Math.sin(now*.031)
     view.draw(lever.latched?tuning.limit:angle,sway*tuning.vibration)
-    updateGrabZone()
     if(lever.latched && flow.go('shutdown')){
       owner=undefined
       pointer.hidden=true
-      grabZone.hidden=true
+      hint.hidden=true
       hand.stop()
       audio.shutdown()
       view.capture()
@@ -113,7 +91,6 @@ window.addEventListener('blur',()=>release(owner))
 enter.onclick=()=>{
   if(!flow.go('immersed'))return
   entry.hidden=true
-  hint.hidden=false
   stage.focus()
   audio.setVolume(tuning.volume)
   void audio.start().catch(()=>{status.textContent='Audio unavailable.'})
@@ -127,9 +104,13 @@ enter.onclick=()=>{
     else if(owner==='hand')lever.move(p.angle)
     else if(p.hit)grab('hand',p.angle)
     pointer.dataset.state=owner==='hand'?'grabbed':p.hit?'over':'tracking'
-  },()=>{pointer.hidden=true;release('hand')},debug).catch(()=>{
+  },()=>{pointer.hidden=true;release('hand')},debug).then(()=>{
+    if(hand.cameraActive && flow.state==='immersed')hint.hidden=false
+  }).catch(()=>{
     status.textContent='Camera unavailable. Drag the switch clockwise or hold the right arrow.'
-    if(!hint.hidden)hint.textContent=matchMedia('(pointer: coarse)').matches
+    if(flow.state!=='immersed')return
+    hint.hidden=false
+    hint.textContent=matchMedia('(pointer: coarse)').matches
       ? 'Drag the lever clockwise through a half turn.' : 'Drag the lever clockwise through a half turn or hold →'
   })
 }

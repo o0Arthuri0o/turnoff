@@ -6,7 +6,6 @@ import { TubePipeline, type Collapse } from './effects'
 import type { Terminal } from './terminal'
 
 export interface View {
-  grabZone(): {x:number, y:number, radius:number}
   resize(): void
   sample(x: number, y: number): {angle: number, hit: boolean}
   draw(angle: number, sway: number): void
@@ -112,14 +111,6 @@ export async function createScene(canvas: HTMLCanvasElement, terminal: Terminal)
   resize()
   return {
     resize,
-    grabZone() {
-      point.copy(center).project(camera)
-      const x=(1+point.x)*innerWidth/2, y=(1-point.y)*innerHeight/2
-      point.copy(center)
-      point.x+=hitRadius
-      point.project(camera)
-      return {x,y,radius:Math.hypot((1+point.x)*innerWidth/2-x,(1-point.y)*innerHeight/2-y)}
-    },
     sample(x,y) {
       ray.setFromCamera(ndc.set(x*2-1,1-y*2),camera)
       ray.ray.intersectPlane(plane,point)
@@ -178,7 +169,6 @@ export async function createPhotoView(canvas: HTMLCanvasElement, terminal: Termi
   resize()
   return {
     resize,
-    grabZone:()=>({x,y,radius:w*.11}),
     sample(px,py) {
       const dx=px*innerWidth-x, dy=y-py*innerHeight
       return {angle:Math.atan2(dy,dx),hit:Math.hypot(dx,dy)<w*.11}

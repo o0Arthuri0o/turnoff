@@ -8,6 +8,7 @@ export class Terminal {
   private next=0
   private lastCursor=false
   private complete=false
+  constructor(private onKey:()=>void, private onComplete:()=>void) {}
   resize(w:number,h:number) {
     const ratio=Math.min(1, 720/w, 360/h)
     this.canvas.width=Math.round(w*ratio)
@@ -18,6 +19,7 @@ export class Terminal {
     let dirty=false
     if (this.count<message.length && ms>=this.next) {
       const char=message[this.count++]
+      if(char!=='\n')this.onKey()
       this.next=ms+(char==='\n'?260:char==='.'?350:30+Math.random()*48)
       dirty=true
     }
@@ -25,6 +27,7 @@ export class Terminal {
     if(dirty||this.lastCursor!==cursor){this.paint(cursor);this.lastCursor=cursor;dirty=true}
     if(this.count===message.length&&!this.complete){
       this.complete=true
+      this.onComplete()
       document.querySelector('#message')!.textContent=message
     }
     return dirty
